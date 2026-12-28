@@ -1,0 +1,78 @@
+* {
+    font-family: Verdana, Geneva, Tahoma, sans-serif !important;
+}
+
+/* Soft warm canvas behind the red header. */
+[data-md-color-scheme="default"] {
+    --md-default-bg-color:          #f6f1ef;
+    --md-default-bg-color--light:   #f9f5f3;
+    --md-default-bg-color--lighter: #fbf8f7;
+    --md-default-bg-color--lightest:#fdfbfa;
+
+    --md-code-bg-color:             #efe4e0;
+    --md-sidebar-bg-color:          #f2ebe8;
+    --md-typeset-table-color:       rgba(180, 60, 50, 0.08);
+}
+
+[data-md-color-scheme="slate"] {
+    --md-code-bg-color:             #3a2a28;
+}
+
+header.md-header {
+    position: relative;
+    overflow: hidden;
+    /* Crimson → deep red header */
+    background: linear-gradient(
+        95deg,
+        #c62828 0%,
+        #8b1a1a 55%,
+        #4a0f0f 100%
+    );
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+}
+
+header.md-header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 15% 0%, rgba(255, 180, 120, 0.22), transparent 50%),
+        radial-gradient(ellipse at 90% 120%, rgba(0, 0, 0, 0.25), transparent 45%);
+}
+
+header.md-header > * {
+    position: relative;
+    z-index: 1;
+}
+
+.md-tabs {
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+.md-main {
+    width: 99%;
+}
+
+.md-search__input {
+    border: 1px solid #e57373;
+}
+
+.admonition.note,
+.admonition.info {
+    border-color: #c62828;
+}
+
+.admonition.note > .admonition-title,
+.admonition.info > .admonition-title {
+    background-color: rgba(198, 40, 40, 0.12);
+}
+
+.admonition.tip > .admonition-title {
+    background-color: rgba(230, 120, 60, 0.12);
+}
+
+.hll {
+    background: #f5e6e2 !important;
+}

@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "korvo"
+dynamic = ["version"]
+description = "Python-native framework for building typed, distributed services from ordinary classes"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+    { name = "Volodymyr Boiko", email = "600apples@gmail.com" },
+]
+keywords = ["rpc", "services", "pydantic", "ipc", "distributed"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Distributed Computing",
+]
+dependencies = [
+    "daffi>=4.0.2",
+    "msgspec>=0.20",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+# Docs() UI (Markdown docstrings → HTML). Not needed for Client / Service alone.
+docs = [
+    "markdown-it-py>=3",
+]
+# Building the project website (MkDocs).
+site = [
+    "mkdocs-material>=9.4",
+]
+tests = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.23",
+    "markdown-it-py>=3",
+]
+
+[project.urls]
+Homepage = "https://github.com/600apples/korvo"
+Documentation = "https://600apples.github.io/korvo/"
+Source = "https://github.com/600apples/korvo"
+"Bug Tracker" = "https://github.com/600apples/korvo/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["korvo*"]
+
+[tool.setuptools.package-data]
+"korvo.documentation" = ["ui.html"]
+
+[tool.setuptools.dynamic]
+version = {attr = "korvo.__about__.__version__"}
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]

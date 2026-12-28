@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{title}}</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --panel: #ffffff;
+      --ink: #3b4151;
+      --muted: #6b6b76;
+      --line: #d8dde6;
+      --line-soft: #ebebf0;
+      --get: #61affe;
+      --post: #49cc90;
+      --tag: #89bf04;
+      --tag-bg: #f0f7e0;
+      --danger: #f93e3e;
+      --ok: #49cc90;
+      --mono: Consolas, "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background: var(--bg);
+    }
+    .topbar {
+      background: #1b1b1b;
+      color: #fff;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .topbar span { color: #b7b7b7; font-size: 0.85rem; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+    .info {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1.25rem;
+    }
+    .topbar .version {
+      background: #7d8492;
+      color: #fff;
+      border-radius: 4px;
+      padding: 0.1rem 0.4rem;
+      font-size: 0.75rem;
+    }
+
+    /* Rendered Markdown: docstrings and the API description */
+    .md { font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
+    .md > :first-child { margin-top: 0; }
+    .md > :last-child { margin-bottom: 0; }
+    .md p, .md ul, .md ol, .md pre, .md table, .md blockquote { margin: 0.5rem 0; }
+    .md h1, .md h2, .md h3, .md h4 { margin: 0.8rem 0 0.35rem; font-size: 1.05rem; }
+    .md h1 { font-size: 1.3rem; }
+    .md h2 { font-size: 1.15rem; }
+    .md a { color: #4990e2; }
+    .md code { background: #eef0f3; border-radius: 3px; padding: 0.08rem 0.3rem; }
+    .md pre { background: #263238; color: #eceff1; border-radius: 3px; padding: 0.65rem; overflow-x: auto; }
+    .md pre code { background: none; padding: 0; }
+    .md table { border-collapse: collapse; }
+    .md th, .md td { border: 1px solid var(--line); padding: 0.3rem 0.5rem; text-align: left; }
+    .md blockquote { border-left: 3px solid var(--line); padding-left: 0.75rem; color: var(--muted); }
+    .tag-body > .md { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--line-soft); }
+    .op-body > .md { padding-top: 0.75rem; }
+
+    /* Service = Swagger tag */
+    .tag {
+      margin: 0 0 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--panel);
+      overflow: hidden;
+    }
+    .tag-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      border: 0;
+      background: var(--tag-bg);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      font: inherit;
+    }
+    .tag-head:hover { filter: brightness(0.98); }
+    .tag-chevron {
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #555;
+      transition: transform 0.15s ease;
+      flex: 0 0 auto;
+    }
+    .tag.collapsed .tag-chevron { transform: rotate(-90deg); }
+    .tag-name {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #3b4151;
+    }
+    .tag-summary { flex: 1 0 100%; color: var(--muted); font-size: 0.86rem; }
+    .tag-meta {
+      flex: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      justify-content: flex-end;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 3px;
+      padding: 0.12rem 0.4rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .chip b { color: var(--ink); font-weight: 600; }
+    .tag-body { display: block; border-top: 1px solid var(--line); }
+    .tag.collapsed .tag-body { display: none; }
+
+    /* Method = operation */
+    .op {
+      border-top: 1px solid var(--line-soft);
+      background: #fff;
+    }
+    .op:first-child { border-top: 0; }
+    .op-head {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border: 0;
+      background: #fff;
+      cursor: pointer;
+      text-align: left;
+      font: inherit;
+    }
+    .op-head:hover { background: #f7f7f9; }
+    .verb {
+      flex: 0 0 auto;
+      min-width: 4.2rem;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fff;
+      border-radius: 3px;
+      padding: 0.28rem 0.4rem;
+      background: var(--post);
+    }
+    .verb.sync { background: var(--get); }
+    .op-path {
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .op-summary {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-left: 0.25rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .op-chevron {
+      margin-left: auto;
+      width: 0;
+      height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid #888;
+      transition: transform 0.15s ease;
+    }
+    .op.collapsed .op-chevron { transform: rotate(-90deg); }
+    .op-body {
+      display: block;
+      padding: 0 0.85rem 0.95rem;
+      background: #fafafa;
+      border-top: 1px solid var(--line-soft);
+    }
+    .op.collapsed .op-body { display: none; }
+    /* An open section shows the whole description, which starts with it. */
+    .op:not(.collapsed) .op-summary, .tag:not(.collapsed) .tag-summary { display: none; }
+
+    table.params {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      margin: 0.65rem 0;
+      background: #fff;
+      border: 1px solid var(--line);
+    }
+    table.params th, table.params td {
+      text-align: left;
+      padding: 0.45rem 0.55rem;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: top;
+    }
+    table.params th {
+      background: #f5f5f7;
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    code { font-family: var(--mono); font-size: 0.84rem; }
+    .returns { font-size: 0.86rem; margin: 0.35rem 0 0.75rem; color: var(--muted); }
+    .returns b { color: var(--ink); }
+
+    .try-box {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 4px;
+      padding: 0.75rem;
+    }
+    .try-box h4 {
+      margin: 0 0 0.5rem;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .try-box label {
+      display: block;
+      font-size: 0.8rem;
+      margin: 0.45rem 0 0.2rem;
+      color: var(--muted);
+    }
+    .try-box textarea {
+      width: 100%;
+      min-height: 4rem;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 0.45rem 0.55rem;
+      resize: vertical;
+      color: var(--ink);
+      background: #fff;
+    }
+    .actions { display: flex; gap: 0.5rem; margin-top: 0.65rem; }
+    button.exec {
+      appearance: none;
+      border: 0;
+      background: #4990e2;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      border-radius: 4px;
+      padding: 0.45rem 0.85rem;
+      cursor: pointer;
+    }
+    button.exec:hover { filter: brightness(1.05); }
+    button.exec:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result {
+      margin-top: 0.65rem;
+      padding: 0.65rem;
+      border-radius: 3px;
+      border: 1px solid var(--line);
+      background: #263238;
+      color: #eceff1;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result.ok { border-color: #49cc90; }
+    .result.err { border-color: #f93e3e; background: #2b1d1d; }
+    .empty { color: var(--muted); padding: 1.5rem 0; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>{{title}}</h1>
+    {{version}}
+    <span>{{summary}}</span>
+  </div>
+  <div class="wrap">
+    {{description}}
+    <div id="content"><div class="empty">Loading schema…</div></div>
+  </div>
+  <script>
+    const $ = (sel, el = document) => el.querySelector(sel);
+    // Values go in as typed, so integers beyond 2^53 survive.
+    async function callMethod(method, params) {
+      const fields = params.map(([name, json]) => `${JSON.stringify(name)}:${json}`);
+      const resp = await fetch("/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: `{"method":${JSON.stringify(method)},"params":{${fields.join(",")}}}`,
+      });
+      return { ok: resp.ok, text: await resp.text() };
+    }
+
+    // The traceback if the method raised; calls that never got that far
+    // (e.g. invalid arguments) have none, so show what was wrong instead.
+    function errorText(error) {
+      const details = error.details;
+      if (details && details.traceback) return details.traceback.trimEnd();
+      const text = `${error.code}: ${error.message}`;
+      return details ? `${text}\n${JSON.stringify(details, null, 2)}` : text;
+    }
+
+    function exampleValue(param) {
+      const schema = param.schema || {};
+      if (param.default !== null && param.default !== undefined) return JSON.stringify(param.default, null, 2);
+      if (schema.type === "object" || schema.properties) {
+        const obj = {};
+        for (const [k, v] of Object.entries(schema.properties || {})) {
+          if (v.type === "integer" || v.type === "number") obj[k] = 0;
+          else if (v.type === "boolean") obj[k] = false;
+          else if (v.type === "array") obj[k] = [];
+          else if (v.type === "object") obj[k] = {};
+          else obj[k] = "";
+        }
+        return JSON.stringify(obj, null, 2);
+      }
+      const t = (param.type || schema.type || "").toLowerCase();
+      if (t.includes("int") || schema.type === "integer") return "0";
+      if (t.includes("float") || t.includes("number") || schema.type === "number") return "0.0";
+      if (t.includes("bool") || schema.type === "boolean") return "true";
+      return '""';
+    }
+
+    function esc(s) {
+      return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"','&quot;');
+    }
+
+    const MODES = { service: "standalone service", worker: "router managed service" };
+
+    // Already safe HTML: the server renders it with raw HTML disabled.
+    function markdown(item) {
+      return item.description_html ? `<div class="md">${item.description_html}</div>` : "";
+    }
+
+    function render(schema) {
+      const root = $("#content");
+      const services = Object.values(schema.services || {});
+      if (!services.length) {
+        root.innerHTML = `<div class="empty">No services registered.</div>`;
+        return;
+      }
+
+      root.innerHTML = services.map(svc => {
+        const ep = svc.endpoint;
+        const started = Boolean(ep);
+        const chips = [];
+        if (ep) {
+          chips.push(`<span class="chip"><b>mode</b> ${esc(MODES[ep.mode] || ep.mode)}</span>`);
+          if (ep.transport_kind) chips.push(`<span class="chip"><b>transport</b> ${esc(ep.transport_kind)}</span>`);
+          if (ep.host != null) chips.push(`<span class="chip"><b>host</b> ${esc(ep.host)}</span>`);
+        } else {
+          chips.push(`<span class="chip">not started</span>`);
+        }
+
+        const methods = Object.values(svc.methods || {}).map(m => {
+          const params = m.parameters || [];
+          const rows = params.map(p => `
+            <tr>
+              <td><code>${esc(p.name)}</code>${p.required ? " *" : ""}</td>
+              <td><code>${esc(p.type || "Any")}</code></td>
+              <td>${p.required ? "yes" : "no"}</td>
+            </tr>`).join("") || `<tr><td colspan="3">No parameters</td></tr>`;
+          const fields = params.map(p => `
+            <label>${esc(p.name)}${p.required ? " *" : ""} <code>(${esc(p.type || "Any")})</code></label>
+            <textarea data-param="${esc(p.name)}" spellcheck="false">${esc(exampleValue(p))}</textarea>
+          `).join("");
+          return `
+            <div class="op collapsed">
+              <button type="button" class="op-head">
+                <span class="verb ${m.async ? "" : "sync"}">${m.async ? "ASYNC" : "SYNC"}</span>
+                <span class="op-path">${esc(m.qualified_name)}</span>
+                <span class="op-summary">${esc(m.summary || "")}</span>
+                <span class="op-chevron"></span>
+              </button>
+              <div class="op-body">
+                ${markdown(m)}
+                <table class="params">
+                  <thead><tr><th>Name</th><th>Type</th><th>Required</th></tr></thead>
+                  <tbody>${rows}</tbody>
+                </table>
+                <div class="returns"><b>Returns</b> <code>${esc((m.returns && m.returns.type) || "Any")}</code></div>
+                <div class="try-box" data-method="${esc(m.qualified_name)}" data-service="${esc(svc.name)}">
+                  <h4>Try it out</h4>
+                  ${fields || "<div class='empty' style='padding:0.25rem 0'>No arguments</div>"}
+                  <div class="actions">
+                    <button type="button" class="exec" ${started ? "" : "disabled"}>Execute</button>
+                  </div>
+                  <pre class="result" hidden></pre>
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+
+        return `
+          <section class="tag collapsed" data-service="${esc(svc.name)}">
+            <button type="button" class="tag-head">
+              <span class="tag-chevron"></span>
+              <span class="tag-name">${esc(svc.name)}</span>
+              <span class="tag-meta">${chips.join("")}</span>
+              ${svc.summary ? `<span class="tag-summary">${esc(svc.summary)}</span>` : ""}
+            </button>
+            <div class="tag-body">${markdown(svc)}${methods || `<div class="empty" style="padding:0.75rem">No methods</div>`}</div>
+          </section>`;
+      }).join("");
+
+      root.querySelectorAll(".tag-head").forEach(btn => {
+        btn.addEventListener("click", () => btn.parentElement.classList.toggle("collapsed"));
+      });
+      root.querySelectorAll(".op-head").forEach(btn => {
+        btn.addEventListener("click", () => btn.parentElement.classList.toggle("collapsed"));
+      });
+      root.querySelectorAll(".try-box").forEach(box => {
+        $(".exec", box).addEventListener("click", async () => {
+          const result = $(".result", box);
+          const params = [];
+          for (const el of box.querySelectorAll("[data-param]")) {
+            const raw = el.value.trim() || "null";
+            try { JSON.parse(raw); params.push([el.dataset.param, raw]); }
+            catch (e) {
+              result.hidden = false; result.className = "result err";
+              result.textContent = `Invalid JSON for ${el.dataset.param}: ${e.message}`;
+              return;
+            }
+          }
+          result.hidden = false; result.className = "result";
+          result.textContent = "Running…";
+          try {
+            const reply = await callMethod(box.dataset.method, params);
+            result.className = `result ${reply.ok ? "ok" : "err"}`;
+            result.textContent = reply.ok ? reply.text : errorText(JSON.parse(reply.text));
+          } catch (e) {
+            result.className = "result err";
+            result.textContent = String(e && e.message ? e.message : e);
+          }
+        });
+      });
+    }
+
+    fetch("/schema.json").then(async r => {
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.message);
+      render(body);
+    }).catch(err => {
+      $("#content").innerHTML = `<div class="empty">Failed to load schema: ${esc(err)}</div>`;
+    });
+  </script>
+</body>
+</html>

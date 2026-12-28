@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+{{ super() }}
+<script>
+  /* Prefer light palette (index 0) on first visit — red header reads best there. */
+  if (!__md_get("__palette")) {
+    __md_set("__palette", { index: 0 });
+  }
+</script>
+{% endblock %}
