@@ -70,3 +70,8 @@ health.start(TCPTransport("127.0.0.1", 5000))
 with Client.connect(TCPTransport("127.0.0.1", 5000)) as client:
     assert client.service("health").ping() == "pong"
 ```
+
+Korvo registers dispatch callbacks when a service starts. Use `workers` greater
+than `1` for parallel callback processing
+(see [Services](guide/services.md#callbacks-and-workers)).
+

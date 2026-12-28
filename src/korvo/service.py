@@ -21,10 +21,14 @@ class Service:
     public identity (e.g. ``"users"``). ``__init__`` is all yours: it may take
     any arguments and need not call ``super().__init__()``.
 
-    RPC methods may be sync or ``async def``. Services started on the same
-    transport share one Daffi node; it runs until the last of them stops. Use
-    :class:`~korvo.group.ServiceGroup` to start, join and stop several at once,
-    and :class:`~korvo.docs.Docs` for a central Swagger UI over all of them.
+    RPC methods may be sync or ``async def``. When a service starts, Korvo
+    registers dispatch callbacks automatically. By default callbacks run
+    sequentially (``workers=1``); ``workers`` greater than ``1`` enables
+    parallel processing with a thread pool.
+
+    Services started on the same transport share one node; it runs until the
+    last of them stops. Use :class:`~korvo.group.ServiceGroup` to start, join
+    and stop several at once, and :class:`~korvo.docs.Docs` for a Docs UI.
 
     Optional membership hooks (not RPC, not schema)::
 
@@ -51,31 +55,47 @@ class Service:
         transport: TransportArg,
         *,
         app_name: str | None = None,
+        workers: int = 1,
         **kwargs: Any,
     ) -> None:
         """Listen on *transport*, or join the services already listening there.
 
+        Korvo registers dispatch callbacks automatically. *workers* is passed
+        to Daffi: ``1`` (default) processes callbacks sequentially; a value
+        greater than ``1`` enables parallel processing with a thread pool.
+
         Raises:
             ValueError: If they were started with other settings than the ones
-                given here (``app_name``, ``auth_token``, TLS, …), or if this
-                process already runs a service with the same ``service_name``.
+                given here (``app_name``, ``workers``, ``auth_token``, TLS, …),
+                or if this process already runs a service with the same
+                ``service_name``.
         """
-        self._attach("service", transport, {"app_name": app_name, **kwargs})
+        self._attach(
+            "service",
+            transport,
+            {**kwargs, "app_name": app_name, "workers": workers},
+        )
 
     def connect_to_router(
         self,
         transport: Transport,
         *,
         app_name: str | None = None,
+        workers: int = 1,
         **kwargs: Any,
     ) -> Any:
         """Connect to a router, which passes calls for this service on to it.
 
+        Same callback registration and *workers* behaviour as :meth:`start`.
         Services connecting to the same router with the same settings share one
         connection. A service connected several times, e.g. from several
         processes, gets the calls in turn.
         """
-        return self._attach("worker", transport, {"app_name": app_name, **kwargs}).conn
+        return self._attach(
+            "worker",
+            transport,
+            {**kwargs, "app_name": app_name, "workers": workers},
+        ).conn
 
     def _attach(
         self, mode: str, transport: TransportArg, settings: dict[str, Any]

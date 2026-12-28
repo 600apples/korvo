@@ -36,24 +36,37 @@ class ServiceGroup:
         transport: TransportArg,
         *,
         app_name: str | None = None,
+        workers: int = 1,
         **kwargs: Any,
     ) -> None:
-        """Start every service on *transport*, sharing one Daffi node."""
+        """Start every service on *transport*, sharing one node.
+
+        *workers* is forwarded to each service (see :meth:`Service.start`).
+        """
         self._require_stopped()
         for service in self.services:
-            service.start(transport, app_name=app_name, **kwargs)
+            service.start(
+                transport, app_name=app_name, workers=workers, **kwargs
+            )
 
     def connect_to_router(
         self,
         transport: Transport,
         *,
         app_name: str | None = None,
+        workers: int = 1,
         **kwargs: Any,
     ) -> Any:
-        """Connect every service to a router, sharing one connection."""
+        """Connect every service to a router, sharing one connection.
+
+        *workers* is forwarded to each service (see
+        :meth:`Service.connect_to_router`).
+        """
         self._require_stopped()
         for service in self.services:
-            conn = service.connect_to_router(transport, app_name=app_name, **kwargs)
+            conn = service.connect_to_router(
+                transport, app_name=app_name, workers=workers, **kwargs
+            )
         return conn
 
     def join(self) -> None:

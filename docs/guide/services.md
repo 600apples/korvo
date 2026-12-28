@@ -42,6 +42,21 @@ orders.join()  # Ctrl+C / stop()
 
 `__init__` may take any arguments.
 
+## Callbacks and workers
+
+Korvo automatically registers dispatch callbacks when a service starts. By
+default, callbacks are processed sequentially (`workers=1`).
+
+Set `workers` to a value greater than `1` to enable parallel processing of
+callbacks using a thread pool:
+
+```python
+orders.start(TCPTransport("127.0.0.1", 5000), workers=4)
+```
+
+The same argument is supported by `connect_to_router`. Services sharing an
+address must use the same `workers` value.
+
 ## Service groups
 
 ```python
