@@ -6,24 +6,26 @@
 [![PyPI](https://img.shields.io/pypi/v/korvo.svg)](https://pypi.org/project/korvo/)
 
 
-**Korvo** is a Python framework for building typed, distributed services from ordinary Python classes.
+**Blazingly fast, typed RPC framework for Python.**
 
-Define your business logic as methods, describe your data with Python types and Pydantic models, and let Korvo turn them into discoverable, remotely callable services.
+Korvo is a high-performance Python framework for building typed, distributed services from ordinary Python classes.
 
-No separate API definitions. No manually maintained schemas. Just Python code, structured models, and an interactive interface for exploring and testing your services.
+Define your business logic with familiar Python methods, type annotations, and Pydantic models. Korvo handles remote execution, service discovery, validation, and automatic documentation — without separate API definitions or manually maintained schemas.
 
-**Full documentation: [https://600apples.github.io/korvo/](https://600apples.github.io/korvo/)**
+Built for speed and minimal overhead, Korvo delivers exceptional performance compared to conventional Python RPC solutions.
+
+📖 **Full documentation: [https://600apples.github.io/korvo/](https://600apples.github.io/korvo/)**
 
 ## Why Korvo?
 
-- **Class-based services** — Organize your application into independent services using familiar Python classes.
-- **Typed interfaces** — Use function signatures and type annotations to describe what your methods accept and return.
-- **Model-driven development** — Use Pydantic models for structured inputs and outputs, including validation and custom model behavior.
+- **Blazing-fast RPC** — High-throughput communication with minimal latency and overhead.
+- **Class-based services** — Turn ordinary Python classes into remotely callable services.
+- **Fully typed interfaces** — Use Python type hints and Pydantic models for structured, validated data.
 - **Automatic documentation** — Generate a unified, Swagger-style interface directly from your services.
-- **Interactive playground** — Explore available methods, inspect their parameters, and execute calls from the browser.
-- **Async and sync support** — Write methods as regular functions or `async def`.
-- **Flexible deployment** — Run multiple services in one process or distribute them across separate processes.
-- **Service composition** — Group and manage several services through a single interface.
+- **Interactive playground** — Discover, inspect, and execute remote methods directly from your browser.
+- **Sync and async support** — Write services using regular functions or `async def`.
+- **Flexible deployment** — Run multiple services in one process or distribute them across processes.
+- **Service composition** — Combine and manage multiple services through a single interface.
 
 ## Installation
 
