@@ -21,6 +21,8 @@ Rules of thumb:
 - `@classmethod`s are not registered as RPC methods.
 - `def` and `async def` methods are both fine.
 
+A service answers on the address it was started on, not on those of other services in the process.
+
 `service_name` must be unique among the started services of **one process**. Several processes may use the same name behind a router (they take turns).
 
 ## Starting and stopping
@@ -54,8 +56,9 @@ callbacks using a thread pool:
 orders.start(TCPTransport("127.0.0.1", 5000), workers=4)
 ```
 
-The same argument is supported by `connect_to_router`. Services sharing an
-address must use the same `workers` value.
+The same argument is supported by `connect_to_router`. Each service gets
+workers of its own, also when several share an address, so a busy service never
+holds up another.
 
 ## Service groups
 

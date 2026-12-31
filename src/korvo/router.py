@@ -25,19 +25,11 @@ class Router:
     def __init__(self) -> None:
         self._node: Any | None = None
 
-    def start(
-        self,
-        transport: TransportArg,
-        *,
-        app_name: str | None = None,
-        **kwargs: Any,
-    ) -> None:
+    def start(self, transport: TransportArg, **kwargs: Any) -> None:
         """Listen on *transport*, or on each of a list of transports."""
         if self._node is not None:
             raise RuntimeError("Router is already running")
-        self._node = daffi_transport.start_router(
-            transport=transport, app_name=app_name, **kwargs
-        )
+        self._node = daffi_transport.start_router(transport=transport, **kwargs)
         RUNNING.register_router(transport, self._node)
 
     def join(self) -> None:

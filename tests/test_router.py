@@ -230,9 +230,9 @@ def test_docs_show_a_busy_service_without_methods(network, docs_url, monkeypatch
     network.spawn("orders")
     with network.client() as client:
         # Services handle one call at a time unless given more workers.
-        rpc = client._conn.rpc_nowait(serde=proxy.daffi_transport.SerdeFormat.OPAQUE)
+        opaque = proxy.daffi_transport.SerdeFormat.OPAQUE
         frame = proxy.encode_request("users.sleep", (2.0,), {})
-        getattr(rpc, "dispatch:users")(frame)
+        client._conn.rpc_nowait("users", serde=opaque).dispatch(frame)
         services = _get(f"{docs_url}/schema.json")["services"]
     assert services["users"]["methods"] == {}
     assert "Could not read" in services["users"]["summary"]

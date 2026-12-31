@@ -5,13 +5,13 @@ from __future__ import annotations
 import socket
 
 import pytest
+from daffi import _service as daffi_nodes
 
 from helpers import docs_call, docs_schema, free_port, free_ports
 from korvo import Client, Docs, Router, Service, TCPTransport, UnixTransport
 from korvo.documentation.proxy import call_service
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 
 class Echo(Service):
@@ -45,7 +45,7 @@ def clean():
     yield
     REGISTRY.clear()
     RUNNING.clear()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
 
 
 @pytest.fixture

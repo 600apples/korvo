@@ -29,7 +29,7 @@ classifiers = [
     "Topic :: System :: Distributed Computing",
 ]
 dependencies = [
-    "daffi>=4.0.2",
+    "daffi>=5.0.0,<6",
     "msgspec>=0.20",
     "pydantic>=2",
 ]

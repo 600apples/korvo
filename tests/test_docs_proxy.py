@@ -8,10 +8,12 @@ import socket
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from daffi import Router
+from daffi import Router, SerdeFormat
+from daffi import Service as DaffiService
 
 from korvo import Client, Docs, Service, TCPTransport, UnixTransport
 from korvo.documentation.proxy import client_transport
+from korvo.protocol.envelope import encode_success
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING, describe_transport
 
@@ -36,6 +38,13 @@ class Echo(Service):
 
     def fail(self) -> None:
         raise RuntimeError("boom")
+
+
+def dispatch_elsewhere(_frame: bytes) -> bytes:
+    return encode_success("elsewhere")
+
+
+dispatch_elsewhere.__name__ = "dispatch"
 
 
 class Health(Service):
@@ -97,8 +106,8 @@ def _start_echo(started, transport=None, **kwargs):
 
 
 def test_repeated_calls_leave_every_service_reachable(started, docs_port):
-    # Fails on daffi < 4.0.2, where the short-lived clients take over the
-    # dispatcher entries of services that share their connection number.
+    # Failed on daffi < 4.0.2, where the short-lived clients took over the
+    # dispatcher entries of services that shared their connection number.
     _start_echo(started)
     health = Health()
     health_port = _free_port()
@@ -136,13 +145,36 @@ def test_unix_service_with_auth_token(started, docs_port, tmp_path):
 
 def test_worker_behind_router(started, docs_port):
     port = _free_port()
-    router = Router(transport=TCPTransport("127.0.0.1", port))
-    router.start()
+    router = Router()
+    router.start(TCPTransport("127.0.0.1", port))
     started.append(router)
     service = Echo()
     service.connect_to_router(TCPTransport("127.0.0.1", port))
     started.append(service)
     assert _call(docs_port, "echo.shout", text="hi") == (200, "HI")
+
+
+def test_worker_is_called_in_this_process(started, docs_port):
+    """Also when another process hosts the same service behind the router."""
+    port = _free_port()
+    router = Router()
+    router.start(TCPTransport("127.0.0.1", port))
+    started.append(router)
+    service = Echo()
+    service.connect_to_router(TCPTransport("127.0.0.1", port))
+    started.append(service)
+    # Other settings give the copy a node of its own, as in another process.
+    elsewhere = DaffiService("echo", callbacks=[dispatch_elsewhere])
+    elsewhere.connect_to_router(
+        TCPTransport("127.0.0.1", port), serdes=[SerdeFormat.OPAQUE]
+    )
+    started.append(elsewhere)
+    for _ in range(6):
+        assert _call(docs_port, "echo.shout", text="hi") == (200, "HI")
+
+    with Client.connect(TCPTransport("127.0.0.1", port), timeout=5) as client:
+        answers = {client.service("echo").shout("hi") for _ in range(6)}
+    assert answers == {"HI", "elsewhere"}
 
 
 def test_follows_services_started_and_stopped_later(started, docs_port):

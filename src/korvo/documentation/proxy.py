@@ -3,9 +3,6 @@
 The Docs HTTP server runs this for ``POST /call``. Every call opens a
 short-lived client with a generated name over whatever transport the service
 uses, so the browser needs neither a Daffi client nor access to the service.
-
-Needs daffi 4.0.2: before that, a client opened next to several services could
-take over the dispatcher entry of one of them and leave it unreachable.
 """
 
 from __future__ import annotations
@@ -55,16 +52,19 @@ def call_service(
     target = running.target(service_name)
     if target is not None:
         endpoint, transport, node = target
-        # Pinned: other processes may host the same service.
-        routes = [(transport, endpoint.mode, node, endpoint.app_name)]
+        # Other processes may host the same service behind the router.
+        pinned_to = endpoint.app_name if endpoint.mode == "worker" else None
+        routes = [(transport, endpoint.mode, node, pinned_to)]
     else:
         routes = [(t, "service", node, None) for t, node in running.routers()]
 
-    for transport, mode, node, receiver in routes:
+    for transport, mode, node, pinned_to in routes:
         try:
             with _connect(transport, mode, node) as conn:
+                if pinned_to is not None:
+                    daffi_transport.pin(conn, pinned_to)
                 response = daffi_transport.call_dispatch(
-                    conn, service_name, frame, timeout=_CALL_TIMEOUT, receiver=receiver
+                    conn, service_name, frame, timeout=_CALL_TIMEOUT
                 )
             ok, body = decode_response(response)
         except RemoteMethodNotFoundError:

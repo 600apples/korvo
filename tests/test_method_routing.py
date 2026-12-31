@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import pytest
+from daffi import _service as daffi_nodes
 
 from helpers import docs_call, docs_schema, free_port, free_ports
 from korvo import Client, Docs, RemoteMethodNotFoundError, Router, Service, TCPTransport
@@ -14,7 +15,6 @@ from korvo.dispatcher import DISPATCHER, SCHEMA_METHOD
 from korvo.protocol.envelope import decode_response, encode_request
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 WORKER = """
 import sys
@@ -78,7 +78,7 @@ def clean():
     yield
     REGISTRY.clear()
     RUNNING.clear()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
 
 
 @pytest.fixture
@@ -120,8 +120,7 @@ def _spawn(workers, port: int, *services: str) -> subprocess.Popen:
 
 
 def test_same_method_name_on_standalone_services(started):
-    # Offerings are process-wide, so both services answer on either address
-    # when they live in the same process. Qualified names still keep them apart.
+    # Each service answers on its own address only, also in one process.
     a, b = free_ports(2)
     alpha, beta = Alpha(), Beta()
     alpha.start(TCPTransport("127.0.0.1", a))
@@ -130,13 +129,15 @@ def test_same_method_name_on_standalone_services(started):
 
     with Client.connect(TCPTransport("127.0.0.1", a), timeout=5) as client:
         assert client.service("alpha").ping() == "alpha"
-        assert client.service("beta").ping() == "beta"
         assert client.service("alpha").echo("x") == "alpha:x"
-        assert client.service("beta").echo("y") == "beta:y"
+        with pytest.raises(RemoteMethodNotFoundError, match="'beta' is not connected"):
+            client.service("beta").ping()
 
     with Client.connect(TCPTransport("127.0.0.1", b), timeout=5) as client:
-        assert client.service("alpha").ping() == "alpha"
         assert client.service("beta").ping() == "beta"
+        assert client.service("beta").echo("y") == "beta:y"
+        with pytest.raises(RemoteMethodNotFoundError, match="'alpha' is not connected"):
+            client.service("alpha").ping()
 
 
 def test_same_method_name_on_shared_transport(started):

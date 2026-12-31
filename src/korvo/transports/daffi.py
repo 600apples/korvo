@@ -2,24 +2,33 @@
 
 Isolates all Daffi imports so the rest of Korvo stays transport-agnostic.
 Uses sync Daffi (:class:`~daffi.Service` / :class:`~daffi.Client`).
+
+Every Korvo service is a Daffi service of the same name with one method,
+``dispatch``, which takes a Korvo frame. Daffi does the rest: services on one
+address share a node, each has workers of its own, and a router sends calls
+only to nodes that offer the service.
 """
 
 from __future__ import annotations
 
-import threading
+from collections.abc import Callable
 from typing import Any
 
 from daffi import Client as DaffiClient
 from daffi import Router as DaffiRouter
 from daffi import SerdeFormat, TCPTransport, UnixTransport
 from daffi import Service as DaffiService
+from daffi import ServiceGroup as DaffiServiceGroup
 from daffi._bindings import get_available_members
 from daffi._rpc_proxy import RpcProxy
-from daffi.exceptions import DaffiError, TransmissionFailure
-from daffi.registry._executor_registry import EXECUTOR_REGISTRY
+from daffi.exceptions import (
+    InitializationError,
+    RemoteCallError,
+    TransmissionFailure,
+)
 from daffi.transports import Transport, TransportArg
 
-from korvo.dispatcher import DISPATCHER
+from korvo.dispatcher import dispatch
 from korvo.protocol.exceptions import ErrorCode, RemoteMethodNotFoundError
 
 __all__ = [
@@ -27,131 +36,74 @@ __all__ = [
     "UnixTransport",
     "Transport",
     "TransportArg",
-    "offer_service",
-    "withdraw_service",
+    "run_service",
+    "join_services",
     "offered_services",
-    "start_independent_service",
     "start_router",
-    "connect_worker",
     "connect_caller",
+    "pin",
     "call_dispatch",
 ]
 
-# Both callback names invoke the same ``_dispatch``. They exist because Daffi
-# routes by callback name and Korvo has two connection modes (see
-# ``offer_service`` / ``call_dispatch``).
-_DISPATCH = "dispatch"
-_SERVICE_PREFIX = "dispatch:"
-_register_lock = threading.Lock()
+_METHOD_SUFFIX = f".{dispatch.__name__}"
+
+Hook = Callable[[str], Any]
 
 
-def _dispatch(request: bytes) -> bytes:
-    """Run one Korvo RPC frame. Shared by every offered callback name."""
-    return DISPATCHER.dispatch(request)
+def run_service(
+    service_name: str,
+    *,
+    mode: str,
+    transport: TransportArg,
+    on_added: Hook | None = None,
+    on_removed: Hook | None = None,
+    **settings: Any,
+) -> tuple[DaffiService, Any]:
+    """Run *service_name* and return ``(daffi service, its node)``.
 
+    *mode* is ``"service"`` to listen on *transport*, or ``"worker"`` to
+    connect to the router there.
 
-def offer_service(service_name: str) -> None:
-    """Offer *service_name* on every Daffi node of this process.
-
-    Registers two callback names, both bound to :func:`_dispatch`:
-
-    * ``dispatch`` — shared entry point for **direct** client→service links.
-      The service is the only peer; the method name lives in the frame, so one
-      callback is enough for every service this process hosts.
-    * ``dispatch:<service_name>`` — **per-service** name for **router** mode.
-      The router advertises each peer's callbacks to members, so it can send
-      ``users`` calls only to peers that offer ``dispatch:users``, and clients
-      can discover which services exist (see :func:`offered_services`).
-
-    Several processes may offer the same ``service_name`` on one router. Daffi
-    then round-robins among those peers. Within a single process, starting a
-    second service with that name is refused (see ``Service._check_name``).
+    Raises:
+        ValueError: If a node with other settings listens there already.
     """
-    with _register_lock:
-        for name in (_DISPATCH, _SERVICE_PREFIX + service_name):
-            existing = EXECUTOR_REGISTRY.get(name)
-            if existing is not None:
-                if existing.func is _dispatch:
-                    continue
-                EXECUTOR_REGISTRY.unregister(name)
-            EXECUTOR_REGISTRY.register(name, _dispatch)
+    service = DaffiService(service_name, callbacks=[dispatch])
+    if on_added is not None:
+        service.on_member_added(on_added)
+    if on_removed is not None:
+        service.on_member_removed(on_removed)
+    run = service.start if mode == "service" else service.connect_to_router
+    try:
+        run(transport, **settings)
+    except InitializationError as exc:
+        if "run with a different" in str(exc):
+            raise ValueError(str(exc)) from None
+        raise
+    return service, service._daffi_node
 
 
-def withdraw_service(service_name: str, workers: list[DaffiClient]) -> None:
-    """Stop offering *service_name* and tell the routers of *workers*.
-
-    Only ``dispatch:<service_name>`` is removed. The shared ``dispatch``
-    callback stays registered while this process still hosts other services.
-    Each worker re-handshakes so its router drops the withdrawn name from the
-    membership list used by other clients.
-    """
-    with _register_lock:
-        EXECUTOR_REGISTRY.unregister(_SERVICE_PREFIX + service_name)
-    for node in workers:
-        try:
-            RpcProxy._process_client_handshake(node._conn_num, node._exposed_names())
-        except DaffiError:
-            pass  # Its router is gone, and with it the old list.
+def join_services(services: list[DaffiService]) -> None:
+    """Block until the nodes of *services* are stopped."""
+    DaffiServiceGroup(*services).join()
 
 
 def offered_services(conn: Any) -> list[str]:
-    """Names of the services offered by the peers of *conn*.
-
-    Built from membership callbacks that start with ``dispatch:``. The shared
-    ``dispatch`` name is ignored here: it does not identify a service.
-    """
+    """Names of the Korvo services offered by the peers of *conn*."""
     return sorted(
         {
-            name.removeprefix(_SERVICE_PREFIX)
+            name.removesuffix(_METHOD_SUFFIX)
             for member in get_available_members(conn.client._conn_num)
             for name in member.get("methods") or ()
-            if name.startswith(_SERVICE_PREFIX)
+            if name.endswith(_METHOD_SUFFIX)
         }
     )
 
 
-def start_independent_service(
-    *,
-    transport: TransportArg,
-    app_name: str | None = None,
-    **kwargs: Any,
-) -> DaffiService:
-    """Start a Daffi ``Service`` that exposes the offered services."""
-    service = DaffiService(
-        app_name=app_name,
-        transport=transport,
-        **kwargs,
-    )
-    service.start()
-    return service
-
-
-def start_router(
-    *,
-    transport: TransportArg,
-    app_name: str | None = None,
-    **kwargs: Any,
-) -> DaffiRouter:
+def start_router(*, transport: TransportArg, **kwargs: Any) -> DaffiRouter:
     """Start a Daffi ``Router``."""
-    router = DaffiRouter(app_name=app_name, transport=transport, **kwargs)
-    router.start()
+    router = DaffiRouter()
+    router.start(transport, **kwargs)
     return router
-
-
-def connect_worker(
-    *,
-    transport: Transport,
-    app_name: str | None = None,
-    **kwargs: Any,
-) -> tuple[DaffiClient, Any]:
-    """Connect as a Daffi worker client that exposes the offered services."""
-    client = DaffiClient(
-        app_name=app_name,
-        transport=transport,
-        **kwargs,
-    )
-    conn = client.connect()
-    return client, conn
 
 
 def connect_caller(
@@ -160,19 +112,25 @@ def connect_caller(
     app_name: str | None = None,
     **kwargs: Any,
 ) -> tuple[DaffiClient, Any]:
-    """Connect a caller client.
-
-    It offers no callbacks: in a process that also hosts services, a router
-    would otherwise send other callers' requests to this connection.
-    """
-    kwargs.setdefault("callbacks", ())
-    client = DaffiClient(
-        app_name=app_name,
-        transport=transport,
-        **kwargs,
-    )
-    conn = client.connect()
+    """Connect a caller client."""
+    client = DaffiClient(client_name=app_name)
+    conn = client.connect(transport, **kwargs)
     return client, conn
+
+
+class _Pinned:
+    """Replaces the turns that copies of a service take."""
+
+    def __init__(self, node_name: str) -> None:
+        self._node_name = node_name
+
+    def send(self, _conn_num: int, _method: str, send: Callable[[str], Any]) -> Any:
+        return send(self._node_name)
+
+
+def pin(conn: Any, node_name: str) -> None:
+    """Send every call of *conn*, a router connection, to one node."""
+    conn._turns = _Pinned(node_name)
 
 
 def call_dispatch(
@@ -181,33 +139,33 @@ def call_dispatch(
     frame: bytes,
     *,
     timeout: float | None = None,
-    receiver: str | None = None,
 ) -> bytes:
-    """Send an opaque frame to a peer that hosts *service_name*.
-
-    Chooses the Daffi callback from the connection type:
-
-    * Direct (client connected to a standalone service): call ``dispatch``.
-      A Daffi service is the only peer and does not reliably advertise services
-      added after the client connected, so the shared name is used.
-    * Via a router: call ``dispatch:<service_name>``. The router picks a peer
-      that offers that callback; if several do, Daffi round-robins among them.
-      Pass *receiver* to pin one peer by Daffi app name instead.
+    """Send an opaque frame to a peer that hosts *service_name*. Behind a
+    router, several peers that do take turns.
 
     Raises:
         RemoteMethodNotFoundError: If no connected peer hosts it.
     """
-    rpc = conn.rpc(serde=SerdeFormat.OPAQUE, timeout=timeout, receiver=receiver)
-    direct = conn.client._conn_type == "service"
-    callback = _DISPATCH if direct else _SERVICE_PREFIX + service_name
+    unknown = RemoteMethodNotFoundError(
+        ErrorCode.METHOD_NOT_FOUND, f"Service {service_name!r} is not connected"
+    )
+    if not service_name or "," in service_name:
+        raise unknown  # Daffi refuses such a name.
+    call = conn.rpc(service_name, serde=SerdeFormat.OPAQUE, timeout=timeout).dispatch
     try:
-        result = getattr(rpc, callback)(frame)
-    except TransmissionFailure as exc:
-        if "ReceiverNotFound" not in str(exc):
+        try:
+            result = call(frame)
+        except TransmissionFailure as exc:
+            # A listening service does not tell connected clients about
+            # services that join it later; only a handshake does.
+            if not _is_unknown(exc) or conn.client._conn_type != "service":
+                raise
+            RpcProxy._process_client_handshake(conn.client._conn_num, [])
+            result = call(frame)
+    except (TransmissionFailure, RemoteCallError) as exc:
+        if not _is_unknown(exc):
             raise
-        raise RemoteMethodNotFoundError(
-            ErrorCode.METHOD_NOT_FOUND, f"Service {service_name!r} is not connected"
-        ) from None
+        raise unknown from None
     if isinstance(result, memoryview):
         return result.tobytes()
     if isinstance(result, bytearray):
@@ -217,3 +175,12 @@ def call_dispatch(
     if isinstance(result, str):
         return result.encode("utf-8")
     raise TypeError(f"Unexpected dispatch result type: {type(result)!r}")
+
+
+def _is_unknown(exc: Exception) -> bool:
+    """Whether a call failed because nobody offers the service (any more)."""
+    if isinstance(exc, TransmissionFailure):
+        return "ReceiverNotFound" in str(exc)
+    # Raised by the Daffi node of a service that stopped: ``dispatch`` itself
+    # reports every error in its response.
+    return type(exc).__name__ == "LookupError"

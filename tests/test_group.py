@@ -7,11 +7,11 @@ import threading
 
 import pytest
 from daffi import Router
+from daffi import _service as daffi_nodes
 
 from korvo import Client, Service, ServiceGroup, TCPTransport
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 
 class Users(Service):
@@ -42,7 +42,7 @@ def group():
     group = ServiceGroup(Users(), Health())
     yield group
     group.stop()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
     REGISTRY.clear()
     RUNNING.clear()
 
@@ -62,10 +62,9 @@ def _join_in_thread(group):
 
 
 def test_start_join_stop(group, address):
-    group.start(TCPTransport(*address), app_name="node")
+    group.start(TCPTransport(*address))
     users, health = group.services
     assert users._transport is health._transport
-    assert users._transport.app_name == "node"
 
     with Client.connect(TCPTransport(*address), timeout=5) as client:
         assert client.service("users").get(7) == 7
@@ -100,10 +99,10 @@ def test_join_waits_for_separate_transports(group, address):
 
 
 def test_connect_to_router(group, address):
-    router = Router(transport=TCPTransport(*address))
-    router.start()
+    router = Router()
+    router.start(TCPTransport(*address))
     try:
-        assert group.connect_to_router(TCPTransport(*address)) is not None
+        group.connect_to_router(TCPTransport(*address))
         users, health = group.services
         assert users._transport is health._transport
         with Client.connect(TCPTransport(*address), timeout=5) as client:

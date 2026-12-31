@@ -7,6 +7,7 @@ from typing import Any
 from daffi.transports import Transport, TransportArg
 
 from korvo.service import Service
+from korvo.transports import daffi as daffi_transport
 
 
 class ServiceGroup:
@@ -35,48 +36,40 @@ class ServiceGroup:
         self,
         transport: TransportArg,
         *,
-        app_name: str | None = None,
         workers: int = 1,
         **kwargs: Any,
     ) -> None:
         """Start every service on *transport*, sharing one node.
 
-        *workers* is forwarded to each service (see :meth:`Service.start`).
+        Each service gets *workers* of its own (see :meth:`Service.start`).
         """
         self._require_stopped()
         for service in self.services:
-            service.start(
-                transport, app_name=app_name, workers=workers, **kwargs
-            )
+            service.start(transport, workers=workers, **kwargs)
 
     def connect_to_router(
         self,
         transport: Transport,
         *,
-        app_name: str | None = None,
         workers: int = 1,
         **kwargs: Any,
-    ) -> Any:
+    ) -> None:
         """Connect every service to a router, sharing one connection.
 
-        *workers* is forwarded to each service (see
+        Each service gets *workers* of its own (see
         :meth:`Service.connect_to_router`).
         """
         self._require_stopped()
         for service in self.services:
-            conn = service.connect_to_router(
-                transport, app_name=app_name, workers=workers, **kwargs
-            )
-        return conn
+            service.connect_to_router(transport, workers=workers, **kwargs)
 
     def join(self) -> None:
         """Block until the services are stopped."""
         # Collected first: stop() in another thread clears them.
-        nodes = [s._transport for s in self.services if s._transport is not None]
-        if not nodes:
+        running = [s._offered for s in self.services if s._offered is not None]
+        if not running:
             raise RuntimeError("No service in the group is running")
-        for node in dict.fromkeys(nodes):
-            node.join()
+        daffi_transport.join_services(running)
 
     def stop(self) -> None:
         """Stop every service."""

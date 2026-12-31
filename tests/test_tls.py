@@ -5,13 +5,13 @@ from __future__ import annotations
 import shutil
 
 import pytest
+from daffi import _service as daffi_nodes
 
 from helpers import docs_call, docs_schema, free_port
 from korvo import Client, Docs, Router, Service, TCPTransport
 from korvo.documentation.proxy import client_transport
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 OPENSSL = shutil.which("openssl")
 pytestmark = pytest.mark.skipif(OPENSSL is None, reason="openssl CLI not available")
@@ -49,7 +49,7 @@ def clean():
     yield
     REGISTRY.clear()
     RUNNING.clear()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from daffi import _service as daffi_nodes
 from pydantic import BaseModel, Field
 
 from helpers import docs_call, free_port
@@ -23,7 +24,6 @@ from korvo import (
 )
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 
 class Address(BaseModel):
@@ -152,7 +152,7 @@ def clean():
     yield
     REGISTRY.clear()
     RUNNING.clear()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
 
 
 @pytest.fixture

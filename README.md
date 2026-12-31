@@ -114,7 +114,7 @@ Set `workers` to a value greater than `1` to enable parallel processing of callb
 services.start(TCPTransport("127.0.0.1", 5000), workers=4)
 ```
 
-The same argument is supported by `connect_to_router`. Services sharing an address must use the same `workers` value.
+The same argument is supported by `connect_to_router`. Each service gets workers of its own, also when several share an address, so a busy service never holds up another.
 
 In another process, call them like local methods:
 

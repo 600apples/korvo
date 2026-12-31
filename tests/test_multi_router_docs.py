@@ -6,12 +6,12 @@ import subprocess
 import sys
 
 import pytest
+from daffi import _service as daffi_nodes
 
 from helpers import docs_call, docs_schema, free_port, free_ports
 from korvo import Client, Docs, RemoteMethodNotFoundError, Router, Service, TCPTransport, UnixTransport
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 # Worker process: connect the named services to a router port from argv.
 WORKER = """
@@ -65,7 +65,7 @@ def clean():
     yield
     REGISTRY.clear()
     RUNNING.clear()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
     assert RUNNING.routers() == []
 
 

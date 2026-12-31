@@ -31,14 +31,6 @@ def main() -> None:
         created = users.create_user(CreateUser(name="Ada", email="ada@example.com"))
         logger.info("created: %s", created)
         fetched = users.get_user(created["id"])
-
-
-
-        import time
-        time.sleep(100)
-        fetched = users.get_user(created["id"])
-
-
         logger.info("fetched: %s", fetched)
 
 

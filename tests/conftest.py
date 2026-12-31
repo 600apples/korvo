@@ -8,12 +8,12 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from daffi import _service as daffi_nodes
 
 from helpers import free_port, make_self_signed_cert
 from korvo import Docs
 from korvo.registry.registry import REGISTRY
 from korvo.runtime import RUNNING
-from korvo.transports import shared
 
 OPENSSL = shutil.which("openssl")
 
@@ -26,7 +26,7 @@ def clean_runtime() -> Iterator[None]:
     yield
     REGISTRY.clear()
     RUNNING.clear()
-    assert shared._nodes == []
+    assert daffi_nodes._nodes == []
 
 
 @pytest.fixture
